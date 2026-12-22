@@ -1,0 +1,12 @@
+node_modules/
+
+# personal data: accounts, password hashes and progress
+data/
+*.db
+*.db-*
+
+*.log
+.env
+.DS_Store
+desktop.ini
+.claude/

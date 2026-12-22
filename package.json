@@ -1,0 +1,21 @@
+{
+  "name": "progress-tracker-100days",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bilingual 100-day challenge tracker with statistics and PDF export",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node scripts/serve-demo.js",
+    "build:demo": "node scripts/build-demo.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "chart.js": "^4.4.4",
+    "jspdf": "^4.2.1",
+    "html2canvas": "^1.4.1"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
