@@ -5,22 +5,33 @@ const state = {
   authenticated: false,
   username: null,
   displayName: "",
+  goal: "",
   reminderEnabled: false,
   reminderTime: "20:00",
-  taskLang: "both",
 };
 
-// resolve a task pair {title_ar, title_en} from single-language input
-function taskTitlesFrom(arValue, enValue) {
-  if (state.taskLang === "ar") return { title_ar: arValue, title_en: arValue };
-  if (state.taskLang === "en") return { title_ar: enValue, title_en: enValue };
-  return { title_ar: arValue, title_en: enValue };
+function post(path, body) {
+  return api(path, { method: "POST", body: body && JSON.stringify(body) });
 }
 
 function taskLabel(task) {
-  if (state.taskLang === "ar") return task.title_ar;
-  if (state.taskLang === "en") return task.title_en;
-  return currentLang === "ar" ? task.title_ar : task.title_en;
+  return task[`title_${currentLang}`] || task.title_en || task.title_ar;
+}
+
+function stageOf(dayNumber) {
+  return Math.ceil(dayNumber / 10);
+}
+
+function setStageClass(el, stage) {
+  el.classList.remove(...[...el.classList].filter((c) => /^stage\d+$/.test(c)));
+  el.classList.add(`stage${stage}`);
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
 async function api(path, opts) {
@@ -47,59 +58,132 @@ function computeTodayDayNumber(startDate, totalDays) {
   return Math.min(Math.max(diffDays, 1), totalDays);
 }
 
+function currentView() {
+  const visible = document.querySelector(".view:not(.hidden)");
+  return visible ? visible.id.replace("view-", "") : null;
+}
+
 function showView(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   document.getElementById(`view-${name}`).classList.remove("hidden");
   document.querySelectorAll(".navBtn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.view === name);
+    const active = b.dataset.view === name;
+    b.classList.toggle("active", active);
+    if (active) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
   });
+  window.scrollTo(0, 0);
+  refreshView();
+}
+
+// (re)draws whatever screen is visible, e.g. after a language change
+function refreshView() {
+  const name = currentView();
+  if (name === "welcome") {
+    renderHero();
+    applyLoginMode();
+  }
+  if (name === "setup") renderSetup();
+  if (name === "today") loadDay(state.viewedDay);
   if (name === "calendar") loadCalendar();
   if (name === "stats") loadStats();
 }
 
+// ---------- 10 x 10 map (landing, side panel, stages screen) ----------
+
+// options: numbers, today (day number), onSelect(day)
+function renderMap(container, rates, options = {}) {
+  container.innerHTML = "";
+  for (let stage = 1; stage <= 10; stage++) {
+    const row = el("div", `mapRow stage${stage}`);
+    const label = el("div", "mapLabel");
+    label.append(el("b", "", t(`stage_${stage}`)));
+    if (options.stageRates) label.append(" ", el("span", "", `${options.stageRates[stage - 1]}%`));
+    const cells = el("div", "mapCells");
+    for (let day = stage * 10 - 9; day <= stage * 10; day++) {
+      const rate = rates[day - 1] || 0;
+      const cell = el(options.onSelect ? "button" : "div", "cell");
+      cell.style.setProperty("--o", rate === 100 ? 1 : rate ? 0.12 + rate * 0.0045 : 0);
+      cell.style.setProperty("--i", day);
+      cell.classList.toggle("done", rate === 100);
+      cell.classList.toggle("today", day === options.today);
+      if (options.numbers) cell.append(el("span", "", day));
+      if (options.onSelect) {
+        cell.setAttribute("aria-label", `${t("day_label")} ${day}, ${rate}%`);
+        cell.addEventListener("click", () => options.onSelect(day));
+      }
+      cells.append(cell);
+    }
+    row.append(label, cells);
+    container.append(row);
+  }
+}
+
+// example shown on the landing page: 63 days in, a few of them only partly done
+function renderHero() {
+  const partial = { 4: 60, 5: 40, 9: 80, 13: 60, 18: 20, 22: 80, 34: 60, 41: 80, 47: 40, 52: 80, 63: 60 };
+  const rates = Array.from({ length: 100 }, (_, i) => (i < 63 ? partial[i + 1] || 100 : 0));
+  renderMap(document.getElementById("heroMap"), rates);
+}
+
 // ---------- Setup ----------
 
-function setupTaskLang() {
-  const checked = document.querySelector('input[name="taskLang"]:checked');
-  return checked ? checked.value : "both";
+// Rows filled from a template keep all translations until the user edits the text.
+function addTaskRow(titles) {
+  const row = el("div", "taskRow");
+  const input = el("input");
+  input.type = "text";
+  if (titles) {
+    row.titles = titles;
+    input.value = titles[`title_${currentLang}`];
+  }
+  input.addEventListener("input", () => (row.titles = null));
+  const remove = el("button", "secondaryBtn removeRowBtn");
+  remove.type = "button";
+  remove.addEventListener("click", () => row.remove());
+  row.append(input, remove);
+  document.getElementById("recurringTasksList").append(row);
+  labelTaskRow(row);
+  return input;
 }
 
-function addTaskRow(ar = "", en = "") {
-  const list = document.getElementById("recurringTasksList");
-  const mode = setupTaskLang();
-  const row = document.createElement("div");
-  row.className = "taskRow";
-  const arInput = mode !== "en"
-    ? `<input type="text" class="taskArInput" placeholder="${mode === "both" ? t("setup_task_ar_ph") : t("single_task_ph")}" />`
-    : "";
-  const enInput = mode !== "ar"
-    ? `<input type="text" class="taskEnInput" placeholder="${mode === "both" ? t("setup_task_en_ph") : t("single_task_ph")}" />`
-    : "";
-  row.innerHTML = `
-    ${arInput}
-    ${enInput}
-    <button type="button" class="secondaryBtn removeRowBtn">${t("setup_remove")}</button>
-  `;
-  // set values as text, never as markup: task names are user input
-  if (mode !== "en") row.querySelector(".taskArInput").value = ar;
-  if (mode !== "ar") row.querySelector(".taskEnInput").value = en;
-  row.querySelector(".removeRowBtn").addEventListener("click", () => row.remove());
-  list.appendChild(row);
+function labelTaskRow(row) {
+  const input = row.querySelector("input");
+  input.placeholder = t("setup_task_ph");
+  input.setAttribute("aria-label", t("setup_task_ph"));
+  row.querySelector("button").textContent = t("setup_remove");
+  if (row.titles) input.value = row.titles[`title_${currentLang}`];
 }
 
-function rerenderTaskRows() {
-  const rows = [...document.querySelectorAll("#recurringTasksList .taskRow")];
-  const values = rows.map((r) => ({
-    ar: r.querySelector(".taskArInput")?.value || "",
-    en: r.querySelector(".taskEnInput")?.value || "",
-  }));
-  document.getElementById("recurringTasksList").innerHTML = "";
-  const seed = values.length ? values : [{}, {}, {}];
-  seed.forEach((v) => addTaskRow(v.ar || "", v.en || ""));
+let activeTemplate = null;
+
+function renderSetup() {
+  const list = document.getElementById("templateList");
+  list.innerHTML = "";
+  const goalInput = document.getElementById("goalInput");
+  if (activeTemplate && Object.values(activeTemplate.goal).includes(goalInput.value)) {
+    goalInput.value = activeTemplate.goal[currentLang];
+  }
+  for (const template of PLAN_TEMPLATES) {
+    const btn = el("button", "", template.name[currentLang]);
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", String(template === activeTemplate));
+    btn.addEventListener("click", () => {
+      const index = PLAN_TEMPLATES.indexOf(template);
+      activeTemplate = template;
+      goalInput.value = template.goal[currentLang];
+      document.getElementById("recurringTasksList").innerHTML = "";
+      template.tasks.forEach((task) => addTaskRow(task));
+      renderSetup();
+      document.querySelectorAll("#templateList button")[index].focus();
+    });
+    list.append(btn);
+  }
+  document.querySelectorAll("#recurringTasksList .taskRow").forEach(labelTaskRow);
 }
 
 function wireSetupView() {
-  document.getElementById("addTaskRowBtn").addEventListener("click", () => addTaskRow());
+  document.getElementById("addTaskRowBtn").addEventListener("click", () => addTaskRow().focus());
   document.getElementById("submitSetupBtn").addEventListener("click", async () => {
     const errEl = document.getElementById("setupError");
     errEl.textContent = "";
@@ -108,115 +192,103 @@ function wireSetupView() {
       errEl.textContent = t("setup_error_need_date");
       return;
     }
-    const mode = setupTaskLang();
-    const rows = [...document.querySelectorAll("#recurringTasksList .taskRow")];
-    const recurringTasks = rows
-      .map((r) => {
-        const ar = r.querySelector(".taskArInput")?.value.trim() || "";
-        const en = r.querySelector(".taskEnInput")?.value.trim() || "";
-        if (mode === "ar") return { title_ar: ar, title_en: ar };
-        if (mode === "en") return { title_ar: en, title_en: en };
-        return { title_ar: ar, title_en: en };
-      })
-      .filter((task) => task.title_ar && task.title_en);
-
+    const recurringTasks = [...document.querySelectorAll("#recurringTasksList .taskRow")]
+      .map((row) => row.titles || { title: row.querySelector("input").value.trim() })
+      .filter((task) => task.title !== "");
     if (recurringTasks.length === 0) {
       errEl.textContent = t("setup_error_need_task");
       return;
     }
 
     try {
-      await api("/api/settings", { method: "POST", body: JSON.stringify({ key: "task_lang", value: mode }) });
-      state.taskLang = mode;
-      await api("/api/setup", { method: "POST", body: JSON.stringify({ startDate, recurringTasks }) });
+      await post("/api/setup", { startDate, recurringTasks });
+      await post("/api/settings", { key: "goal", value: document.getElementById("goalInput").value });
       await bootstrap();
     } catch (e) {
       errEl.textContent = e.message;
     }
   });
 
-  document.querySelectorAll('input[name="taskLang"]').forEach((radio) => {
-    radio.addEventListener("change", () => {
-      // picking a single task language also switches the whole UI to it
-      if (radio.value !== "both" && radio.value !== currentLang) setLang(radio.value);
-      rerenderTaskRows();
-    });
-  });
-
-  // seed 3 empty rows to start
-  addTaskRow();
-  addTaskRow();
-  addTaskRow();
+  for (let i = 0; i < 3; i++) addTaskRow();
   document.getElementById("startDateInput").value = localDateStr();
 }
 
 // ---------- Today / Day view ----------
 
+function todayNumber() {
+  return computeTodayDayNumber(state.startDate, state.totalDays);
+}
+
+// the day marked as "today" on the maps; none before the start or after day 100
+function markedDay() {
+  const day = todayNumber();
+  const start = new Date(state.startDate + "T00:00:00");
+  start.setDate(start.getDate() + day - 1);
+  return localDateStr(start) === localDateStr() ? day : null;
+}
+
 async function loadDay(dayNumber) {
   state.viewedDay = dayNumber;
-  const { day, tasks } = await api(`/api/days/${dayNumber}`);
+  const [{ day, tasks }, stats] = await Promise.all([api(`/api/days/${dayNumber}`), api("/api/stats")]);
+  const stage = stageOf(day.day_number);
+  setStageClass(document.querySelector(".todayMain"), stage);
 
-  const segTitle = currentLang === "ar" ? day.segment_title_ar : day.segment_title_en;
-  document.getElementById("dayTitle").textContent = `${t("day_label")} ${day.day_number} — ${day.date}`;
-  document.getElementById("segmentBadge").textContent = segTitle;
+  document.getElementById("dayDate").textContent = formatDate(day.date);
+  const title = document.getElementById("dayTitle");
+  title.textContent = `${t("day_label")} ${day.day_number} `;
+  title.append(el("small", "", `/ ${state.totalDays}`));
+  document.getElementById("goalText").textContent = state.goal;
+  document.getElementById("segmentBadge").textContent = `${t("stage_label")} ${stage}: ${t(`stage_${stage}`)}`;
 
   const listEl = document.getElementById("taskList");
+  const focusedId = listEl.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   listEl.innerHTML = "";
-  let done = 0;
-  tasks.forEach((task) => {
-    if (task.completed) done++;
-    const li = document.createElement("li");
-    li.className = "taskItem" + (task.completed ? " completed" : "");
-    const label = taskLabel(task);
-    li.innerHTML = `<input type="checkbox" ${task.completed ? "checked" : ""} /> <span></span>`;
-    li.querySelector("span").textContent = label;
-    li.querySelector("input").addEventListener("change", async () => {
-      await api(`/api/tasks/${task.id}/toggle`, { method: "POST" });
+  for (const task of tasks) {
+    const li = el("li", "taskItem" + (task.completed ? " completed" : ""));
+    const label = el("label");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = !!task.completed;
+    box.dataset.id = task.id;
+    box.addEventListener("change", async () => {
+      await post(`/api/tasks/${task.id}/toggle`);
       loadDay(dayNumber);
     });
-    listEl.appendChild(li);
-  });
+    label.append(box, el("span", "", taskLabel(task)));
+    li.append(label);
+    listEl.append(li);
+    if (String(task.id) === focusedId) box.focus();
+  }
 
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  document.querySelector("#dayProgressBar .progressFill").style.width = pct + "%";
+  const done = tasks.filter((task) => task.completed).length;
+  const complete = tasks.length > 0 && done === tasks.length;
+  document.querySelector("#dayProgressBar .progressFill").style.width =
+    (tasks.length ? Math.round((done / tasks.length) * 100) : 0) + "%";
+  const progressText = document.getElementById("dayProgressText");
+  progressText.textContent = complete ? t("day_complete") : t("tasks_progress", { done, total: tasks.length });
+  progressText.classList.toggle("complete", complete);
 
   document.getElementById("prevDayBtn").disabled = dayNumber <= 1;
   document.getElementById("nextDayBtn").disabled = dayNumber >= state.totalDays;
-}
+  document.getElementById("todayBtn").classList.toggle("hidden", dayNumber === todayNumber());
 
-// hide the irrelevant input on single-language accounts and fix placeholders
-function applyTaskLangToForms() {
-  const mode = state.taskLang;
-  const pairs = [
-    { ar: "customTaskAr", en: "customTaskEn", ph: "single_custom_task_ph" },
-    { ar: "newRecurringAr", en: "newRecurringEn", ph: "single_recurring_task_ph" },
-  ];
-  for (const p of pairs) {
-    const arEl = document.getElementById(p.ar);
-    const enEl = document.getElementById(p.en);
-    arEl.classList.toggle("hidden", mode === "en");
-    enEl.classList.toggle("hidden", mode === "ar");
-    if (mode === "ar") arEl.placeholder = t(p.ph);
-    else if (mode === "en") enEl.placeholder = t(p.ph);
-    else {
-      arEl.placeholder = t("task_ar_placeholder");
-      enEl.placeholder = t("task_en_placeholder");
-    }
-  }
+  renderMap(document.getElementById("miniMap"), stats.dailyCompletion.map((d) => d.rate), {
+    today: dayNumber,
+    onSelect: loadDay,
+  });
+  document.getElementById("sideOverall").textContent = stats.overallRate + "%";
+  document.getElementById("sideDaysLeft").textContent = state.totalDays - todayNumber();
+  document.getElementById("sideStreak").textContent = stats.longestStreak;
 }
 
 function wireTodayView() {
-  document.getElementById("addCustomTaskBtn").addEventListener("click", async () => {
-    const arInput = document.getElementById("customTaskAr");
-    const enInput = document.getElementById("customTaskEn");
-    const { title_ar, title_en } = taskTitlesFrom(arInput.value.trim(), enInput.value.trim());
-    if (!title_ar || !title_en) return;
-    await api("/api/tasks", {
-      method: "POST",
-      body: JSON.stringify({ dayNumber: state.viewedDay, title_ar, title_en }),
-    });
-    arInput.value = "";
-    enInput.value = "";
+  document.getElementById("customTaskForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const input = document.getElementById("customTask");
+    const title = input.value.trim();
+    if (!title) return;
+    await post("/api/tasks", { dayNumber: state.viewedDay, title });
+    input.value = "";
     loadDay(state.viewedDay);
   });
 
@@ -226,112 +298,79 @@ function wireTodayView() {
   document.getElementById("nextDayBtn").addEventListener("click", () => {
     if (state.viewedDay < state.totalDays) loadDay(state.viewedDay + 1);
   });
+  document.getElementById("todayBtn").addEventListener("click", () => loadDay(todayNumber()));
 
-  let pendingRecurringTask = null;
+  let pendingTitle = null;
   const scopeModal = document.getElementById("recurringScopeModal");
+  const recurringInput = document.getElementById("newRecurring");
 
-  document.getElementById("addRecurringBtn").addEventListener("click", () => {
-    const arInput = document.getElementById("newRecurringAr");
-    const enInput = document.getElementById("newRecurringEn");
-    const { title_ar, title_en } = taskTitlesFrom(arInput.value.trim(), enInput.value.trim());
-    if (!title_ar || !title_en) return;
-    pendingRecurringTask = { title_ar, title_en };
-    scopeModal.classList.remove("hidden");
+  document.getElementById("recurringForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    pendingTitle = recurringInput.value.trim();
+    if (pendingTitle) scopeModal.classList.remove("hidden");
   });
-
   document.getElementById("scopeCancelBtn").addEventListener("click", () => {
-    pendingRecurringTask = null;
+    pendingTitle = null;
     scopeModal.classList.add("hidden");
   });
-
   document.getElementById("scopeConfirmBtn").addEventListener("click", async () => {
-    if (!pendingRecurringTask) return;
-    const scopeType = document.querySelector('input[name="scopeType"]:checked').value;
+    if (!pendingTitle) return;
     const fromDay = state.viewedDay;
-    let toDay;
-    if (scopeType === "all") {
-      toDay = state.totalDays;
-    } else {
+    let toDay = state.totalDays;
+    if (document.querySelector('input[name="scopeType"]:checked').value === "n") {
       const n = Math.max(1, parseInt(document.getElementById("scopeDaysCount").value, 10) || 1);
       toDay = Math.min(fromDay + n - 1, state.totalDays);
     }
-
-    await api("/api/recurring-tasks", {
-      method: "POST",
-      body: JSON.stringify({ ...pendingRecurringTask, fromDay, toDay }),
-    });
-
-    document.getElementById("newRecurringAr").value = "";
-    document.getElementById("newRecurringEn").value = "";
-    pendingRecurringTask = null;
+    await post("/api/recurring-tasks", { title: pendingTitle, fromDay, toDay });
+    recurringInput.value = "";
+    pendingTitle = null;
     scopeModal.classList.add("hidden");
     loadDay(state.viewedDay);
   });
 }
 
-// ---------- Calendar / Segments view ----------
+// ---------- Stages view ----------
 
 async function loadCalendar() {
   const stats = await api("/api/stats");
-  const rateByDay = {};
-  stats.dailyCompletion.forEach((d) => (rateByDay[d.day] = d.rate));
-
-  const grid = document.getElementById("segmentsGrid");
-  grid.innerHTML = "";
-
-  stats.segmentCompletion.forEach((seg) => {
-    const block = document.createElement("div");
-    block.className = "segmentBlock";
-    const title = currentLang === "ar" ? seg.title_ar : seg.title_en;
-    block.innerHTML = `<h3>${title} — ${seg.rate}%</h3>`;
-    const row = document.createElement("div");
-    row.className = "daysRow";
-
-    const startDay = (seg.seg_index - 1) * 10 + 1;
-    for (let d = startDay; d < startDay + 10; d++) {
-      const rate = rateByDay[d] ?? 0;
-      const cell = document.createElement("div");
-      cell.className =
-        "dayCell " + (rate === 0 ? "rate-0" : rate === 100 ? "rate-full" : "rate-partial");
-      cell.textContent = d;
-      cell.addEventListener("click", () => {
-        showView("today");
-        loadDay(d);
-      });
-      row.appendChild(cell);
-    }
-    block.appendChild(row);
-    grid.appendChild(block);
+  renderMap(document.getElementById("stageMap"), stats.dailyCompletion.map((d) => d.rate), {
+    numbers: true,
+    today: markedDay(),
+    stageRates: stats.segmentCompletion.map((s) => s.rate),
+    onSelect: (day) => {
+      state.viewedDay = day;
+      showView("today");
+    },
   });
 }
 
 // ---------- Stats view ----------
 
 async function loadStats() {
-  const stats = await api("/api/stats");
+  // charts are drawn on canvas, so the font has to be there first
+  const [stats] = await Promise.all([api("/api/stats"), document.fonts.ready]);
   document.getElementById("overallRateText").textContent = stats.overallRate + "%";
   document.getElementById("currentStreakText").textContent = stats.currentStreak;
   document.getElementById("longestStreakText").textContent = stats.longestStreak;
 
-  // current challenge week + current calendar month cards
-  const todayDay = state.startDate ? computeTodayDayNumber(state.startDate, state.totalDays) : 0;
-  const currentWeek = stats.weeklyCompletion.find((w) => w.week === Math.ceil(todayDay / 7));
+  // current challenge week + current calendar month
+  const currentWeek = stats.weeklyCompletion.find((w) => w.week === Math.ceil(todayNumber() / 7));
   document.getElementById("thisWeekRateText").textContent = (currentWeek ? currentWeek.rate : 0) + "%";
   const thisMonth = stats.monthlyCompletion.find((m) => m.month === localDateStr().slice(0, 7));
   document.getElementById("thisMonthRateText").textContent = (thisMonth ? thisMonth.rate : 0) + "%";
 
-  renderPieChart(stats);
-  renderLineChart(stats);
-  renderWeeklyChart(stats);
-  renderMonthlyChart(stats);
+  renderCharts(stats);
 
-  const tbody = document.querySelector("#segmentTable tbody");
-  tbody.innerHTML = "";
-  stats.segmentCompletion.forEach((seg) => {
-    const title = currentLang === "ar" ? seg.title_ar : seg.title_en;
-    const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${title}</td><td>${seg.rate}%</td>`;
-    tbody.appendChild(tr);
+  const bars = document.getElementById("stageBars");
+  bars.innerHTML = "";
+  stats.segmentCompletion.forEach(({ rate }, i) => {
+    const li = el("li", `stage${i + 1}`);
+    const track = el("div", "track");
+    const fill = el("div", "fill");
+    fill.style.width = rate + "%";
+    track.append(fill);
+    li.append(el("span", "", `${i + 1}. ${t(`stage_${i + 1}`)}`), track, el("span", "value", rate + "%"));
+    bars.append(li);
   });
 }
 
@@ -441,12 +480,10 @@ function wireLoginView() {
       errEl.textContent = errText(e);
     }
   };
-  document.getElementById("loginSubmitBtn").addEventListener("click", submit);
-  for (const id of ["loginPassword", "forgotNewPassword"]) {
-    document.getElementById(id).addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") submit();
-    });
-  }
+  document.getElementById("authForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    submit();
+  });
 }
 
 // ---------- Account modal ----------
@@ -455,11 +492,13 @@ async function openAccountModal() {
   const msgEl = document.getElementById("accountMsg");
   msgEl.textContent = "";
   msgEl.className = "errorText";
+  const shortDate = (d) => formatDate(d, { day: "numeric", month: "long", year: "numeric" });
   try {
     const info = await api("/api/account");
     document.getElementById("accUsername").textContent = info.username;
-    document.getElementById("accCreated").textContent = (info.createdAt || "").slice(0, 10);
-    document.getElementById("accStartDate").textContent = info.startDate || "—";
+    document.getElementById("accCreated").textContent = info.createdAt ? shortDate(info.createdAt.slice(0, 10)) : "—";
+    document.getElementById("accStartDate").textContent = info.startDate ? shortDate(info.startDate) : "—";
+    document.getElementById("accGoal").value = state.goal;
     document.getElementById("accDisplayName").value = info.displayName || "";
   } catch {
     return;
@@ -482,19 +521,25 @@ function wireAccountModal() {
     msgEl.className = ok ? "successText" : "errorText";
   };
 
-  document.getElementById("accSaveProfileBtn").addEventListener("click", async () => {
+  document.getElementById("profileForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const goal = document.getElementById("accGoal").value.trim();
     const displayName = document.getElementById("accDisplayName").value.trim();
     try {
       await api("/api/account/profile", { method: "POST", body: JSON.stringify({ displayName }) });
+      await post("/api/settings", { key: "goal", value: goal });
       state.displayName = displayName;
-      document.getElementById("accountBtnName").textContent = displayName || state.username;
+      state.goal = goal;
+      document.getElementById("goalText").textContent = goal;
+      renderAccountButton();
       showMsg(t("saved_msg"), true);
     } catch (e) {
       showMsg(errText(e), false);
     }
   });
 
-  document.getElementById("accChangePwBtn").addEventListener("click", async () => {
+  document.getElementById("passwordForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
     const currentPassword = document.getElementById("accCurrentPw").value;
     const newPassword = document.getElementById("accNewPw").value;
     if (!currentPassword || !newPassword) return;
@@ -511,7 +556,8 @@ function wireAccountModal() {
     }
   });
 
-  document.getElementById("accGenRecoveryBtn").addEventListener("click", async () => {
+  document.getElementById("recoveryForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
     const password = document.getElementById("accRecoveryPw").value;
     if (!password) return;
     try {
@@ -541,13 +587,16 @@ function wireEyeButtons() {
   });
 }
 
-function setChromeVisibility({ nav, reset, logout }) {
+function renderAccountButton() {
+  const name = state.displayName || state.username || "";
+  document.getElementById("accountBtnName").textContent = name;
+  document.getElementById("accountInitial").textContent = name.slice(0, 1).toUpperCase();
+}
+
+function setChromeVisibility({ nav, account }) {
   document.getElementById("mainNav").classList.toggle("hidden", !nav);
-  document.getElementById("resetBtn").classList.toggle("hidden", !reset);
-  document.getElementById("logoutBtn").classList.toggle("hidden", !logout);
-  const accountBtn = document.getElementById("accountBtn");
-  accountBtn.classList.toggle("hidden", !logout || !state.username);
-  document.getElementById("accountBtnName").textContent = state.displayName || state.username || "";
+  document.getElementById("accountBtn").classList.toggle("hidden", !account);
+  renderAccountButton();
 }
 
 // ---------- Daily reminder ----------
@@ -624,48 +673,40 @@ function wireReminderControls() {
 
 // ---------- Bootstrap ----------
 
+// ?view=stats or ?view=calendar opens that screen first (links from a CV or README)
+let startView = new URLSearchParams(location.search).get("view");
+
 async function bootstrap() {
-  const savedLang = localStorage.getItem("tracker_lang");
   const st = await api("/api/state");
   state.totalDays = st.totalDays;
   state.authenticated = !!st.authenticated;
 
   if (!st.authenticated) {
     state.username = null;
-    setLang(savedLang || "ar");
-    setChromeVisibility({ nav: false, reset: false, logout: false });
-    // welcome screen (language pick) always comes before the login form
+    setChromeVisibility({ nav: false, account: false });
     showView("welcome");
     return;
   }
 
   state.username = st.username;
   state.displayName = st.displayName || "";
+  state.goal = st.goal || "";
   state.startDate = st.startDate;
   state.reminderEnabled = !!st.reminderEnabled;
   state.reminderTime = st.reminderTime || "20:00";
-  state.taskLang = st.taskLang || "both";
-  setLang(savedLang || st.language || "ar");
   document.getElementById("reminderEnabled").checked = state.reminderEnabled;
   document.getElementById("reminderTime").value = state.reminderTime;
-  applyTaskLangToForms();
 
   if (!st.setupDone) {
-    setChromeVisibility({ nav: false, reset: false, logout: true });
-    const defaultLang = currentLang === "en" ? "en" : "ar";
-    const radio = document.querySelector(`input[name="taskLang"][value="${defaultLang}"]`);
-    if (radio && !document.querySelector('input[name="taskLang"]:checked')) {
-      radio.checked = true;
-      rerenderTaskRows();
-    }
+    setChromeVisibility({ nav: false, account: false });
     showView("setup");
     return;
   }
 
-  setChromeVisibility({ nav: true, reset: true, logout: true });
-  const todayDay = computeTodayDayNumber(st.startDate, st.totalDays);
-  showView("today");
-  await loadDay(todayDay);
+  setChromeVisibility({ nav: true, account: true });
+  state.viewedDay = todayNumber();
+  showView(["stats", "calendar"].includes(startView) ? startView : "today");
+  startView = null;
   startReminderLoop();
 }
 
@@ -678,18 +719,11 @@ document.addEventListener("DOMContentLoaded", () => {
   wireEyeButtons();
   wireReminderControls();
 
-  const enterFromWelcome = (lang) => {
-    setLang(lang);
-    showView("login");
-    applyLoginMode();
-  };
-  document.getElementById("welcomeAr").addEventListener("click", () => enterFromWelcome("ar"));
-  document.getElementById("welcomeEn").addEventListener("click", () => enterFromWelcome("en"));
-
-  // back: login → welcome (language pick)
-  document.getElementById("backToWelcomeBtn").addEventListener("click", () => {
-    document.getElementById("loginError").textContent = "";
-    showView("welcome");
+  document.querySelectorAll("[data-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setLang(btn.dataset.lang);
+      refreshView();
+    });
   });
 
   // back from setup: signs out and returns to the welcome screen
@@ -705,21 +739,16 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.querySelectorAll(".navBtn").forEach((btn) => {
-    btn.addEventListener("click", () => showView(btn.dataset.view));
+    btn.addEventListener("click", () => {
+      // "Today" always returns to the current day
+      if (btn.dataset.view === "today") state.viewedDay = todayNumber();
+      showView(btn.dataset.view);
+    });
   });
 
-  document.getElementById("langToggle").addEventListener("click", () => {
-    setLang(currentLang === "ar" ? "en" : "ar");
-    if (state.authenticated) applyTaskLangToForms();
-    // refresh currently visible view content in new language
-    const visible = [...document.querySelectorAll(".view")].find((v) => !v.classList.contains("hidden"));
-    if (visible) {
-      const name = visible.id.replace("view-", "");
-      if (name === "today") loadDay(state.viewedDay);
-      else if (name === "calendar") loadCalendar();
-      else if (name === "stats") loadStats();
-      else if (name === "login") applyLoginMode();
-    }
+  // chart colours come from the light/dark theme
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (currentView() === "stats") loadStats();
   });
 
   document.getElementById("exportPdfBtn").addEventListener("click", exportStatsToPdf);
@@ -730,5 +759,6 @@ document.addEventListener("DOMContentLoaded", () => {
     location.reload();
   });
 
+  setLang(detectLang());
   bootstrap();
 });

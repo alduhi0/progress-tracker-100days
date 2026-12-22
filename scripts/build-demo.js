@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'docs');
-const GENERATED = ['index.html', 'css', 'js', 'vendor'];
+const GENERATED = ['index.html', 'favicon.svg', 'css', 'js', 'fonts', 'vendor'];
 
 for (const name of GENERATED) fs.rmSync(path.join(out, name), { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
@@ -24,16 +24,13 @@ for (const [name, rel] of Object.entries(vendor)) {
   fs.writeFileSync(path.join(out, 'vendor', name), code.replace(/^\/\/# sourceMappingURL=.*$/gm, ''));
 }
 
-const banner = `<div class="reminderBanner" dir="ltr">
-  <span>Live demo with sample data. Nothing is sent to a server; changes last until you close this tab.</span>
-</div>
-`;
+const banner = '<p class="demoBanner" data-i18n="demo_banner"></p>\n';
 
 const indexPath = path.join(out, 'index.html');
 const html = fs
   .readFileSync(indexPath, 'utf8')
   // GitHub Pages serves from /<repo>/, so absolute paths must become relative
-  .replace(/(src|href)="\/(css|js|vendor)\//g, '$1="$2/')
+  .replace(/(src|href)="\/(css|js|vendor|fonts|favicon)/g, '$1="$2')
   .replace('<header class="topbar">', `${banner}<header class="topbar">`)
   .replace('<script src="js/app.js">', '<script src="js/demo-api.js"></script>\n<script src="js/app.js">');
 fs.writeFileSync(indexPath, html);

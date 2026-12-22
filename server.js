@@ -8,6 +8,7 @@ const {
   runSetup,
   resetAll,
   addRecurringTask,
+  readTitles,
   createUser,
   verifyUser,
   changePassword,
@@ -121,10 +122,9 @@ app.get('/api/state', (req, res) => {
     displayName: getUserSetting(userId, 'display_name') || '',
     setupDone: isSetupDone(userId),
     startDate: getUserSetting(userId, 'start_date'),
-    language: getUserSetting(userId, 'language') || 'ar',
+    goal: getUserSetting(userId, 'goal') || '',
     reminderEnabled: getUserSetting(userId, 'reminder_enabled') === '1',
     reminderTime: getUserSetting(userId, 'reminder_time') || '20:00',
-    taskLang: getUserSetting(userId, 'task_lang') || 'both',
     totalDays: TOTAL_DAYS,
   });
 });
@@ -179,22 +179,22 @@ app.post('/api/setup', (req, res) => {
 
 app.post('/api/settings', (req, res) => {
   const { key, value } = req.body;
-  const ALLOWED = new Set(['language', 'reminder_enabled', 'reminder_time', 'task_lang']);
+  const ALLOWED = new Set(['goal', 'reminder_enabled', 'reminder_time']);
   if (!key || !ALLOWED.has(key)) return res.status(400).json({ error: 'invalid key' });
-  setUserSetting(req.userId, key, value);
+  setUserSetting(req.userId, key, String(value ?? '').trim().slice(0, 120));
   res.json({ ok: true });
 });
 
 app.post('/api/recurring-tasks', (req, res) => {
-  const { title_ar, title_en, fromDay, toDay } = req.body;
-  if (!title_ar || !title_en || !fromDay || !toDay) {
-    return res.status(400).json({ error: 'title_ar, title_en, fromDay, toDay are required' });
+  const { fromDay, toDay } = req.body;
+  const titles = readTitles(req.body);
+  if (!titles || !fromDay || !toDay) {
+    return res.status(400).json({ error: 'title, fromDay, toDay are required' });
   }
   try {
     const result = addRecurringTask({
       userId: req.userId,
-      title_ar,
-      title_en,
+      ...titles,
       fromDay: Number(fromDay),
       toDay: Number(toDay),
     });
@@ -226,16 +226,17 @@ app.get('/api/days/:dayNumber', (req, res) => {
   if (!day) return res.status(404).json({ error: 'Day not found' });
 
   const tasks = db
-    .prepare('SELECT id, title_ar, title_en, completed, completed_at FROM tasks WHERE day_id = ? ORDER BY id')
+    .prepare('SELECT id, title_ar, title_en, title_de, completed, completed_at FROM tasks WHERE day_id = ? ORDER BY id')
     .all(day.id);
 
   res.json({ day, tasks });
 });
 
 app.post('/api/tasks', (req, res) => {
-  const { dayNumber, title_ar, title_en } = req.body;
-  if (!dayNumber || !title_ar || !title_en) {
-    return res.status(400).json({ error: 'dayNumber, title_ar, title_en are required' });
+  const { dayNumber } = req.body;
+  const titles = readTitles(req.body);
+  if (!dayNumber || !titles) {
+    return res.status(400).json({ error: 'dayNumber and title are required' });
   }
   const db = getDb();
   const day = db
@@ -244,8 +245,8 @@ app.post('/api/tasks', (req, res) => {
   if (!day) return res.status(404).json({ error: 'Day not found' });
 
   const info = db
-    .prepare('INSERT INTO tasks (day_id, template_id, title_ar, title_en, user_id) VALUES (?, NULL, ?, ?, ?)')
-    .run(day.id, title_ar, title_en, req.userId);
+    .prepare('INSERT INTO tasks (day_id, template_id, title_ar, title_en, title_de, user_id) VALUES (?, NULL, ?, ?, ?, ?)')
+    .run(day.id, titles.title_ar, titles.title_en, titles.title_de, req.userId);
 
   res.json({ id: Number(info.lastInsertRowid) });
 });

@@ -1,23 +1,28 @@
 # 100-Day Challenge Tracker
 
-A full-stack web app for planning and tracking daily tasks over a 100-day challenge, split into 10 segments of 10 days. The interface is available in English and Arabic, including a right-to-left layout.
+A full-stack web app for planning and tracking daily tasks over a 100-day challenge, split into 10 stages of 10 days. Each stage has its own name and colour, so progress is visible on one 10 × 10 grid. The interface is available in German, English and Arabic, including a right-to-left layout.
 
 **[▶ Live demo](https://alduhi0.github.io/progress-tracker-100days/)** (sample data, no sign-up) · [العربية](README.ar.md)
 
-![Statistics dashboard](docs/screenshots/stats.png)
+![Landing page](docs/screenshots/landing.png)
 
 ## Features
 
-- Recurring and one-off tasks for each of the 100 days
+- One goal, recurring daily tasks and one-off tasks, with ready-made plans to start from
 - Dashboard with overall, daily, weekly and monthly completion, plus streaks
 - Export of the statistics as a PDF report
 - Several user accounts, each with its own challenge
 - Passwords hashed with scrypt and a unique salt, one-time recovery codes, HttpOnly session cookies
+- Light and dark theme, responsive layout for phones
 - Daily reminder for unfinished tasks while the app is open
 
 | Today | 100-day map |
 | --- | --- |
 | ![Today view](docs/screenshots/today.png) | ![100-day map](docs/screenshots/segments.png) |
+
+| Statistics | Arabic, dark, on a phone |
+| --- | --- |
+| ![Statistics](docs/screenshots/stats.png) | <img src="docs/screenshots/mobile-dark.png" alt="Arabic interface in dark mode on a phone" width="260"> |
 
 ## Tech stack
 
@@ -62,4 +67,8 @@ After changing the front end, run `npm run build:demo` to update the demo.
 
 ## Kurzbeschreibung (Deutsch)
 
-Full-Stack-Webanwendung zur Planung und Auswertung täglicher Aufgaben über 100 Tage: Mehrbenutzersystem mit Login, Statistik-Dashboard, PDF-Export und zweisprachige Oberfläche (Englisch/Arabisch).
+Full-Stack-Webanwendung zur Planung und Auswertung täglicher Aufgaben über 100 Tage: Mehrbenutzersystem mit Login, Statistik-Dashboard, PDF-Export und Oberfläche in drei Sprachen (Deutsch, Englisch, Arabisch).
+
+## Font
+
+[Readex Pro](https://github.com/ThomasJockin/readexpro) is bundled under the SIL Open Font License, see `public/fonts/OFL.txt`.

@@ -2,7 +2,7 @@
   "name": "progress-tracker-100days",
   "version": "1.0.0",
   "private": true,
-  "description": "Bilingual 100-day challenge tracker with statistics and PDF export",
+  "description": "100-day challenge tracker in German, English and Arabic with statistics and PDF export",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

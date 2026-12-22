@@ -1,286 +1,312 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title data-i18n="app_title">متتبع تحدي الـ100 يوم</title>
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="Plan 100 days, tick off your daily tasks and watch your progress grow." />
+<title>100 Days</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="preload" href="/fonts/readex-pro-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
 
 <header class="topbar">
-  <h1 data-i18n="app_title">متتبع تحدي الـ100 يوم</h1>
+  <div class="brand">
+    <span class="brandMark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span data-i18n="app_title">100 Days</span>
+  </div>
   <nav id="mainNav" class="nav hidden">
-    <button class="navBtn" data-view="today" data-i18n="nav_today">اليوم</button>
-    <button class="navBtn" data-view="calendar" data-i18n="nav_calendar">المراحل</button>
-    <button class="navBtn" data-view="stats" data-i18n="nav_stats">الإحصائيات</button>
+    <button class="navBtn" data-view="today">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg><span data-i18n="nav_today">Today</span>
+    </button>
+    <button class="navBtn" data-view="calendar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></svg><span data-i18n="nav_calendar">Stages</span>
+    </button>
+    <button class="navBtn" data-view="stats">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10" /></svg><span data-i18n="nav_stats">Stats</span>
+    </button>
   </nav>
-  <button id="accountBtn" class="secondaryBtn hidden">👤 <span id="accountBtnName"></span></button>
-  <button id="resetBtn" class="dangerBtn hidden" data-i18n="reset_btn">إعادة تعيين التحدي</button>
-  <button id="logoutBtn" class="secondaryBtn hidden" data-i18n="logout_btn">تسجيل الخروج</button>
-  <button id="langToggle" class="langBtn">EN</button>
+  <div class="topbarEnd">
+    <div class="langSwitch">
+      <button data-lang="de" lang="de" title="Deutsch">DE</button>
+      <button data-lang="en" lang="en" title="English">EN</button>
+      <button data-lang="ar" lang="ar" title="العربية">ع</button>
+    </div>
+    <button id="accountBtn" class="accountBtn hidden"><span id="accountInitial" class="avatar" aria-hidden="true"></span><span id="accountBtnName"></span></button>
+  </div>
 </header>
 
-<div id="reminderBanner" class="reminderBanner hidden">
+<div id="reminderBanner" class="reminderBanner hidden" role="status">
   <span id="reminderBannerText"></span>
-  <button id="reminderBannerClose" class="secondaryBtn">✕</button>
+  <button id="reminderBannerClose" class="iconBtn" data-i18n-label="close_btn">✕</button>
 </div>
 
 <main id="app">
 
-  <!-- Welcome View -->
-  <section id="view-welcome" class="view hidden">
-    <div class="welcomeBox">
-      <div class="welcomeLogo">💯</div>
-      <h1 class="welcomeTitle">100 DAYS CHALLENGE</h1>
-      <p class="welcomeSubtitle">تحدي الـ100 يوم</p>
-      <p class="hint">اختر اللغة &nbsp;·&nbsp; Choose language</p>
-      <div class="welcomeLangBtns">
-        <button id="welcomeAr" class="primaryBtn">العربية</button>
-        <button id="welcomeEn" class="primaryBtn">English</button>
-      </div>
+  <!-- Landing + sign in -->
+  <section id="view-welcome" class="view landing hidden">
+    <div class="heroText">
+      <h1 data-i18n="hero_title"></h1>
+      <p data-i18n="hero_sub"></p>
     </div>
-  </section>
 
-  <!-- Login View -->
-  <section id="view-login" class="view hidden">
-    <div class="loginBox">
-      <button id="backToWelcomeBtn" class="linkBtn backBtn" data-i18n="back_btn">← رجوع</button>
-      <h2 id="loginTitle" data-i18n="login_title">تسجيل الدخول</h2>
-      <input type="text" id="loginUsername" autocomplete="username" data-i18n-ph="login_username_ph" placeholder="اسم المستخدم" />
+    <div class="heroGrid">
+      <div id="heroMap" class="map" role="img" data-i18n-label="hero_grid_label"></div>
+    </div>
+
+    <form id="authForm" class="panel authCard" novalidate>
+      <h2 id="loginTitle" data-i18n="login_title"></h2>
+      <input type="text" id="loginUsername" autocomplete="username" data-i18n-ph="login_username_ph" />
       <div class="pwWrap" id="loginPasswordWrap">
-        <input type="password" id="loginPassword" autocomplete="current-password" data-i18n-ph="login_password_ph" placeholder="كلمة المرور" />
-        <button type="button" class="eyeBtn" data-eye="loginPassword">👁</button>
+        <input type="password" id="loginPassword" autocomplete="current-password" data-i18n-ph="login_password_ph" />
+        <button type="button" class="eyeBtn" data-eye="loginPassword" data-i18n-label="show_password"></button>
       </div>
-      <div id="forgotFields" class="hidden">
-        <input type="text" id="forgotCode" data-i18n-ph="forgot_code_ph" placeholder="رمز الاستعادة" />
+      <div id="forgotFields" class="stack hidden">
+        <input type="text" id="forgotCode" data-i18n-ph="forgot_code_ph" />
         <div class="pwWrap">
-          <input type="password" id="forgotNewPassword" autocomplete="new-password" data-i18n-ph="forgot_newpass_ph" placeholder="كلمة المرور الجديدة" />
-          <button type="button" class="eyeBtn" data-eye="forgotNewPassword">👁</button>
+          <input type="password" id="forgotNewPassword" autocomplete="new-password" data-i18n-ph="forgot_newpass_ph" />
+          <button type="button" class="eyeBtn" data-eye="forgotNewPassword" data-i18n-label="show_password"></button>
         </div>
       </div>
-      <button id="loginSubmitBtn" class="primaryBtn" data-i18n="login_btn">دخول</button>
-      <p id="loginError" class="errorText"></p>
-      <button id="loginModeToggle" class="linkBtn" data-i18n="login_to_register">ما عندك حساب؟ أنشئ حسابًا جديدًا</button>
-      <button id="forgotToggle" class="linkBtn" data-i18n="forgot_link">نسيت كلمة المرور؟</button>
+      <p id="loginError" class="errorText" role="alert"></p>
+      <button type="submit" id="loginSubmitBtn" class="primaryBtn" data-i18n="login_btn"></button>
+      <button type="button" id="loginModeToggle" class="secondaryBtn" data-i18n="login_to_register"></button>
+      <button type="button" id="forgotToggle" class="linkBtn" data-i18n="forgot_link"></button>
+    </form>
+
+    <ol class="steps">
+      <li><h3 data-i18n="step1_title"></h3><p data-i18n="step1_text"></p></li>
+      <li><h3 data-i18n="step2_title"></h3><p data-i18n="step2_text"></p></li>
+      <li><h3 data-i18n="step3_title"></h3><p data-i18n="step3_text"></p></li>
+    </ol>
+  </section>
+
+  <!-- Setup -->
+  <section id="view-setup" class="view narrow hidden">
+    <h1 data-i18n="setup_title"></h1>
+    <p class="lead" data-i18n="setup_desc"></p>
+
+    <div class="field">
+      <h2 data-i18n="setup_template"></h2>
+      <div id="templateList" class="chips"></div>
+    </div>
+    <div class="field">
+      <label for="goalInput" data-i18n="setup_goal"></label>
+      <input type="text" id="goalInput" maxlength="120" data-i18n-ph="setup_goal_ph" />
+    </div>
+    <div class="field">
+      <h2 data-i18n="setup_tasks"></h2>
+      <div id="recurringTasksList" class="stack"></div>
+      <button id="addTaskRowBtn" class="secondaryBtn" data-i18n="setup_add_task"></button>
+    </div>
+    <div class="field">
+      <label for="startDateInput" data-i18n="setup_start_date"></label>
+      <input type="date" id="startDateInput" />
+    </div>
+
+    <p id="setupError" class="errorText" role="alert"></p>
+    <div class="row">
+      <button id="submitSetupBtn" class="primaryBtn" data-i18n="setup_start_btn"></button>
+      <button id="setupBackBtn" class="linkBtn" data-i18n="setup_back_btn"></button>
     </div>
   </section>
 
-  <!-- Recovery Code Modal -->
-  <div id="recoveryModal" class="modalOverlay hidden">
-    <div class="modalBox">
-      <h3 data-i18n="recovery_title">رمز استعادة الحساب</h3>
-      <p class="hint" data-i18n="recovery_desc">احفظ هذا الرمز في مكان آمن — هو الطريقة الوحيدة لاستعادة حسابك إذا نسيت كلمة المرور، ولن يظهر مرة أخرى.</p>
-      <div id="recoveryCodeBox" class="codeBox"></div>
-      <div class="modalActions">
-        <button id="recoveryCopyBtn" class="secondaryBtn" data-i18n="copy_btn">نسخ</button>
-        <button id="recoveryCloseBtn" class="primaryBtn" data-i18n="recovery_saved_btn">حفظته، متابعة</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Account Modal -->
-  <div id="accountModal" class="modalOverlay hidden">
-    <div class="modalBox accountBox">
-      <h3 data-i18n="account_title">الحساب الشخصي</h3>
-      <div class="accountInfoGrid">
-        <span class="hint" data-i18n="account_username">اسم المستخدم</span><span id="accUsername"></span>
-        <span class="hint" data-i18n="account_created">تاريخ إنشاء الحساب</span><span id="accCreated"></span>
-        <span class="hint" data-i18n="account_start_date">بداية التحدي</span><span id="accStartDate"></span>
+  <!-- Today -->
+  <section id="view-today" class="view todayLayout hidden">
+    <div class="todayMain">
+      <div class="dayHeader">
+        <div>
+          <p id="dayDate" class="dayDate"></p>
+          <h1 id="dayTitle"></h1>
+          <p id="goalText" class="goalText"></p>
+        </div>
+        <span id="segmentBadge" class="badge"></span>
       </div>
 
-      <h4 data-i18n="account_display_name">الاسم الظاهر</h4>
-      <div class="addTaskRow">
-        <input type="text" id="accDisplayName" data-i18n-ph="account_display_name_ph" placeholder="اسمك الظاهر بالتطبيق" />
-        <button id="accSaveProfileBtn" class="secondaryBtn" data-i18n="save_btn">حفظ</button>
+      <div id="dayProgressBar" class="progressBar"><div class="progressFill"></div></div>
+      <p id="dayProgressText" class="progressText" aria-live="polite"></p>
+
+      <ul id="taskList" class="taskList"></ul>
+
+      <form id="customTaskForm" class="inlineForm">
+        <input type="text" id="customTask" data-i18n-ph="today_add_ph" />
+        <button class="secondaryBtn" data-i18n="today_add_task"></button>
+      </form>
+
+      <div class="dayNavButtons">
+        <button id="prevDayBtn" class="secondaryBtn" data-i18n="today_prev"></button>
+        <button id="todayBtn" class="linkBtn" data-i18n="today_jump"></button>
+        <button id="nextDayBtn" class="secondaryBtn" data-i18n="today_next"></button>
       </div>
 
-      <h4 data-i18n="account_change_password">تغيير كلمة المرور</h4>
-      <div class="pwWrap">
-        <input type="password" id="accCurrentPw" autocomplete="current-password" data-i18n-ph="account_current_pw" placeholder="كلمة المرور الحالية" />
-        <button type="button" class="eyeBtn" data-eye="accCurrentPw">👁</button>
-      </div>
-      <div class="pwWrap">
-        <input type="password" id="accNewPw" autocomplete="new-password" data-i18n-ph="account_new_pw" placeholder="كلمة المرور الجديدة" />
-        <button type="button" class="eyeBtn" data-eye="accNewPw">👁</button>
-      </div>
-      <button id="accChangePwBtn" class="secondaryBtn" data-i18n="account_change_pw_btn">تغيير كلمة المرور</button>
-
-      <h4 data-i18n="account_recovery">رمز الاستعادة</h4>
-      <p class="hint" data-i18n="account_recovery_hint">إنشاء رمز استعادة جديد يلغي الرمز القديم. أدخل كلمة مرورك للتأكيد.</p>
-      <div class="pwWrap">
-        <input type="password" id="accRecoveryPw" autocomplete="current-password" data-i18n-ph="account_current_pw" placeholder="كلمة المرور الحالية" />
-        <button type="button" class="eyeBtn" data-eye="accRecoveryPw">👁</button>
-      </div>
-      <button id="accGenRecoveryBtn" class="secondaryBtn" data-i18n="account_gen_recovery_btn">إنشاء رمز استعادة جديد</button>
-
-      <p id="accountMsg" class="errorText"></p>
-      <div class="modalActions">
-        <button id="accountCloseBtn" class="primaryBtn" data-i18n="close_btn">إغلاق</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Setup View -->
-  <section id="view-setup" class="view hidden">
-    <button id="setupBackBtn" class="linkBtn backBtn" data-i18n="setup_back_btn">← رجوع لتسجيل الدخول</button>
-    <h2 data-i18n="setup_title">إعداد التحدي</h2>
-    <p data-i18n="setup_desc">حدد تاريخ بداية التحدي والمهام اليومية الثابتة (التي تتكرر كل يوم لمدة 100 يوم).</p>
-
-    <label data-i18n="setup_start_date">تاريخ البداية</label>
-    <input type="date" id="startDateInput" />
-
-    <label data-i18n="setup_task_lang">لغة كتابة المهام</label>
-    <div class="radioRowGroup">
-      <label class="radioRow"><input type="radio" name="taskLang" value="ar" /><span data-i18n="lang_ar">عربي</span></label>
-      <label class="radioRow"><input type="radio" name="taskLang" value="en" /><span data-i18n="lang_en">English</span></label>
-      <label class="radioRow"><input type="radio" name="taskLang" value="both" /><span data-i18n="lang_both">كلاهما</span></label>
+      <details class="planEdit">
+        <summary data-i18n="plan_edit"></summary>
+        <h2 data-i18n="recurring_edit_title"></h2>
+        <p class="hint" data-i18n="recurring_edit_hint"></p>
+        <form id="recurringForm" class="inlineForm">
+          <input type="text" id="newRecurring" data-i18n-ph="recurring_ph" />
+          <button class="secondaryBtn" data-i18n="recurring_add_btn"></button>
+        </form>
+        <h2 data-i18n="reminder_title"></h2>
+        <div class="row">
+          <label class="checkRow">
+            <input type="checkbox" id="reminderEnabled" />
+            <span data-i18n="reminder_enable"></span>
+          </label>
+          <input type="time" id="reminderTime" value="20:00" data-i18n-label="reminder_title" />
+        </div>
+        <p class="hint" data-i18n="reminder_hint"></p>
+      </details>
     </div>
 
-    <div id="recurringTasksList" class="tasksList"></div>
-    <button id="addTaskRowBtn" class="secondaryBtn" data-i18n="setup_add_task">+ إضافة مهمة</button>
-
-    <button id="submitSetupBtn" class="primaryBtn" data-i18n="setup_start_btn">ابدأ التحدي</button>
-    <p id="setupError" class="errorText"></p>
+    <aside class="panel todaySide">
+      <h2 data-i18n="side_title"></h2>
+      <div id="miniMap" class="map mini"></div>
+      <dl class="sideFacts">
+        <div><dd id="sideOverall"></dd><dt data-i18n="stats_overall"></dt></div>
+        <div><dd id="sideDaysLeft"></dd><dt data-i18n="side_days_left"></dt></div>
+        <div><dd id="sideStreak"></dd><dt data-i18n="stats_longest_streak"></dt></div>
+      </dl>
+    </aside>
   </section>
 
-  <!-- Today View -->
-  <section id="view-today" class="view hidden">
-    <div class="dayHeader">
-      <h2 id="dayTitle"></h2>
-      <span id="segmentBadge" class="badge"></span>
-    </div>
-    <div id="dayProgressBar" class="progressBar"><div class="progressFill"></div></div>
-    <ul id="taskList" class="taskList"></ul>
-
-    <div class="addTaskRow">
-      <input type="text" id="customTaskAr" placeholder="مهمة جديدة (عربي)" />
-      <input type="text" id="customTaskEn" placeholder="New task (English)" />
-      <button id="addCustomTaskBtn" class="secondaryBtn" data-i18n="today_add_task">إضافة</button>
-    </div>
-
-    <div class="dayNavButtons">
-      <button id="prevDayBtn" class="secondaryBtn" data-i18n="today_prev">اليوم السابق</button>
-      <button id="nextDayBtn" class="secondaryBtn" data-i18n="today_next">اليوم التالي</button>
-    </div>
-
-    <div class="recurringTaskSection">
-      <h3 data-i18n="recurring_edit_title">تعديل المهام اليومية الثابتة</h3>
-      <p class="hint" data-i18n="recurring_edit_hint">
-        إضافة مهمة جديدة تتكرر تلقائيًا بدءًا من اليوم المعروض حاليًا.
-      </p>
-      <div class="addTaskRow">
-        <input type="text" id="newRecurringAr" placeholder="مهمة ثابتة جديدة (عربي)" />
-        <input type="text" id="newRecurringEn" placeholder="New recurring task (English)" />
-        <button id="addRecurringBtn" class="secondaryBtn" data-i18n="recurring_add_btn">إضافة مهمة ثابتة</button>
-      </div>
-    </div>
-
-    <div class="reminderSection">
-      <h3 data-i18n="reminder_title">التنبيه اليومي</h3>
-      <div class="reminderRow">
-        <label class="reminderToggle">
-          <input type="checkbox" id="reminderEnabled" />
-          <span data-i18n="reminder_enable">ذكّرني يوميًا بالمهام غير المنجزة</span>
-        </label>
-        <input type="time" id="reminderTime" value="20:00" />
-      </div>
-      <p class="hint" data-i18n="reminder_hint">التنبيه يعمل فقط أثناء فتح التطبيق في المتصفح.</p>
-    </div>
-  </section>
-
-  <!-- Recurring Task Scope Modal -->
-  <div id="recurringScopeModal" class="modalOverlay hidden">
-    <div class="modalBox">
-      <h3 data-i18n="recurring_scope_title">نطاق تطبيق المهمة الجديدة</h3>
-      <label class="radioRow">
-        <input type="radio" name="scopeType" value="all" checked />
-        <span data-i18n="recurring_scope_all">كل الأيام القادمة</span>
-      </label>
-      <label class="radioRow">
-        <input type="radio" name="scopeType" value="n" />
-        <span data-i18n="recurring_scope_n">عدد محدد من الأيام:</span>
-        <input type="number" id="scopeDaysCount" min="1" value="7" />
-      </label>
-      <div class="modalActions">
-        <button id="scopeCancelBtn" class="secondaryBtn" data-i18n="cancel_btn">إلغاء</button>
-        <button id="scopeConfirmBtn" class="primaryBtn" data-i18n="confirm_btn">تطبيق</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Calendar / Segments View -->
+  <!-- Stages -->
   <section id="view-calendar" class="view hidden">
-    <h2 data-i18n="calendar_title">خريطة الـ100 يوم</h2>
-    <div id="segmentsGrid" class="segmentsGrid"></div>
+    <h1 data-i18n="calendar_title"></h1>
+    <p class="lead" data-i18n="calendar_hint"></p>
+    <div id="stageMap" class="map full"></div>
   </section>
 
-  <!-- Stats View -->
+  <!-- Stats -->
   <section id="view-stats" class="view hidden">
-    <h2 data-i18n="stats_title">الإحصائيات</h2>
+    <div class="viewHead">
+      <h1 data-i18n="stats_title"></h1>
+      <button id="exportPdfBtn" class="secondaryBtn" data-i18n="stats_export_pdf"></button>
+    </div>
 
     <div id="statsCapture">
-      <div class="statsSummary">
-        <div class="statCard">
-          <span class="statLabel" data-i18n="stats_overall">نسبة الإنجاز الكلية</span>
-          <span id="overallRateText" class="statValue">0%</span>
-        </div>
-        <div class="statCard">
-          <span class="statLabel" data-i18n="stats_current_streak">السلسلة الحالية</span>
-          <span id="currentStreakText" class="statValue">0</span>
-        </div>
-        <div class="statCard">
-          <span class="statLabel" data-i18n="stats_longest_streak">أطول سلسلة</span>
-          <span id="longestStreakText" class="statValue">0</span>
-        </div>
-        <div class="statCard">
-          <span class="statLabel" data-i18n="stats_this_week">هذا الأسبوع</span>
-          <span id="thisWeekRateText" class="statValue">0%</span>
-        </div>
-        <div class="statCard">
-          <span class="statLabel" data-i18n="stats_this_month">هذا الشهر</span>
-          <span id="thisMonthRateText" class="statValue">0%</span>
-        </div>
+      <dl class="statsSummary panel">
+        <div class="lead"><dd id="overallRateText">0%</dd><dt data-i18n="stats_overall"></dt></div>
+        <div><dd id="currentStreakText">0</dd><dt data-i18n="stats_current_streak"></dt></div>
+        <div><dd id="longestStreakText">0</dd><dt data-i18n="stats_longest_streak"></dt></div>
+        <div><dd id="thisWeekRateText">0%</dd><dt data-i18n="stats_this_week"></dt></div>
+        <div><dd id="thisMonthRateText">0%</dd><dt data-i18n="stats_this_month"></dt></div>
+      </dl>
+
+      <div class="chartsGrid">
+        <div class="panel chartBox wide"><h2 data-i18n="chart_line_title"></h2><div><canvas id="lineChart"></canvas></div></div>
+        <div class="panel chartBox"><h2 data-i18n="chart_pie_title"></h2><div><canvas id="pieChart"></canvas></div></div>
+        <div class="panel chartBox wide"><h2 data-i18n="chart_weekly_title"></h2><div><canvas id="weeklyChart"></canvas></div></div>
+        <div class="panel chartBox"><h2 data-i18n="chart_monthly_title"></h2><div><canvas id="monthlyChart"></canvas></div></div>
       </div>
 
-      <div class="chartsRow">
-        <div class="chartBox">
-          <canvas id="pieChart"></canvas>
-        </div>
-        <div class="chartBox">
-          <canvas id="lineChart"></canvas>
-        </div>
+      <div class="panel">
+        <h2 data-i18n="stats_stages"></h2>
+        <ul id="stageBars" class="stageBars"></ul>
       </div>
-
-      <div class="chartsRow">
-        <div class="chartBox">
-          <canvas id="weeklyChart"></canvas>
-        </div>
-        <div class="chartBox">
-          <canvas id="monthlyChart"></canvas>
-        </div>
-      </div>
-
-      <table id="segmentTable" class="segmentTable">
-        <thead>
-          <tr>
-            <th data-i18n="stats_segment">المرحلة</th>
-            <th data-i18n="stats_completion">نسبة الإنجاز</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
     </div>
-
-    <button id="exportPdfBtn" class="primaryBtn" data-i18n="stats_export_pdf">تنزيل PDF</button>
   </section>
 
 </main>
+
+<!-- Recovery code -->
+<div id="recoveryModal" class="modalOverlay hidden">
+  <div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
+    <h2 id="recoveryTitle" data-i18n="recovery_title"></h2>
+    <p class="hint" data-i18n="recovery_desc"></p>
+    <div id="recoveryCodeBox" class="codeBox"></div>
+    <div class="modalActions">
+      <button id="recoveryCopyBtn" class="secondaryBtn" data-i18n="copy_btn"></button>
+      <button id="recoveryCloseBtn" class="primaryBtn" data-i18n="recovery_saved_btn"></button>
+    </div>
+  </div>
+</div>
+
+<!-- How long a new daily task runs -->
+<div id="recurringScopeModal" class="modalOverlay hidden">
+  <div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="scopeTitle">
+    <h2 id="scopeTitle" data-i18n="recurring_scope_title"></h2>
+    <label class="checkRow">
+      <input type="radio" name="scopeType" value="all" checked />
+      <span data-i18n="recurring_scope_all"></span>
+    </label>
+    <label class="checkRow">
+      <input type="radio" name="scopeType" value="n" />
+      <span data-i18n="recurring_scope_n"></span>
+      <input type="number" id="scopeDaysCount" min="1" max="100" value="7" data-i18n-label="recurring_scope_n" />
+    </label>
+    <div class="modalActions">
+      <button id="scopeCancelBtn" class="secondaryBtn" data-i18n="cancel_btn"></button>
+      <button id="scopeConfirmBtn" class="primaryBtn" data-i18n="confirm_btn"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Account -->
+<div id="accountModal" class="modalOverlay hidden">
+  <div class="modalBox accountBox" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+    <div class="viewHead">
+      <h2 id="accountTitle" data-i18n="account_title"></h2>
+      <button id="logoutBtn" class="secondaryBtn" data-i18n="logout_btn"></button>
+    </div>
+    <dl class="accountInfo">
+      <dt data-i18n="account_username"></dt><dd id="accUsername"></dd>
+      <dt data-i18n="account_created"></dt><dd id="accCreated"></dd>
+      <dt data-i18n="account_start_date"></dt><dd id="accStartDate"></dd>
+    </dl>
+
+    <form id="profileForm" class="stack">
+      <label for="accGoal" data-i18n="account_goal"></label>
+      <input type="text" id="accGoal" maxlength="120" data-i18n-ph="setup_goal_ph" />
+      <label for="accDisplayName" data-i18n="account_display_name"></label>
+      <input type="text" id="accDisplayName" data-i18n-ph="account_display_name_ph" />
+      <button class="primaryBtn" data-i18n="save_btn"></button>
+    </form>
+    <p id="accountMsg" class="errorText" role="status"></p>
+
+    <details>
+      <summary data-i18n="account_change_password"></summary>
+      <form id="passwordForm" class="stack">
+        <div class="pwWrap">
+          <input type="password" id="accCurrentPw" autocomplete="current-password" data-i18n-ph="account_current_pw" />
+          <button type="button" class="eyeBtn" data-eye="accCurrentPw" data-i18n-label="show_password"></button>
+        </div>
+        <div class="pwWrap">
+          <input type="password" id="accNewPw" autocomplete="new-password" data-i18n-ph="account_new_pw" />
+          <button type="button" class="eyeBtn" data-eye="accNewPw" data-i18n-label="show_password"></button>
+        </div>
+        <button class="secondaryBtn" data-i18n="account_change_pw_btn"></button>
+      </form>
+    </details>
+    <details>
+      <summary data-i18n="account_recovery"></summary>
+      <form id="recoveryForm" class="stack">
+        <p class="hint" data-i18n="account_recovery_hint"></p>
+        <div class="pwWrap">
+          <input type="password" id="accRecoveryPw" autocomplete="current-password" data-i18n-ph="account_current_pw" />
+          <button type="button" class="eyeBtn" data-eye="accRecoveryPw" data-i18n-label="show_password"></button>
+        </div>
+        <button class="secondaryBtn" data-i18n="account_gen_recovery_btn"></button>
+      </form>
+    </details>
+    <details>
+      <summary data-i18n="account_danger"></summary>
+      <button id="resetBtn" class="dangerBtn" data-i18n="reset_btn"></button>
+    </details>
+
+    <div class="modalActions">
+      <button id="accountCloseBtn" class="secondaryBtn" data-i18n="close_btn"></button>
+    </div>
+  </div>
+</div>
 
 <script src="/vendor/chart.js"></script>
 <script src="/vendor/html2canvas.js"></script>
 <script src="/vendor/jspdf.js"></script>
 <script src="/js/i18n.js"></script>
+<script src="/js/templates.js"></script>
 <script src="/js/charts.js"></script>
 <script src="/js/pdf.js"></script>
 <script src="/js/app.js"></script>

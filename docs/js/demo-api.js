@@ -6,15 +6,12 @@
   const KEY = "tracker_demo_state";
   const DEMO_DAY = 63; // the sample challenge is always on this day "today"
 
-  if (!localStorage.getItem("tracker_lang")) localStorage.setItem("tracker_lang", "en");
-
-  const SAMPLE_TASKS = [
-    ["قراءة 20 صفحة", "Read 20 pages"],
-    ["تمرين 30 دقيقة", "30 min workout"],
-    ["تعلم الألمانية", "Practise German"],
-    ["برمجة ساعة واحدة", "One hour of coding"],
-    ["شرب 2 لتر ماء", "Drink 2 litres of water"],
-  ];
+  const TEXT = {
+    de: { demo_banner: "Live-Demo mit Beispieldaten. Nichts wird an einen Server gesendet.", demo_open: "Demo ohne Anmeldung öffnen" },
+    en: { demo_banner: "Live demo with sample data. Nothing is sent to a server.", demo_open: "Open the demo, no sign-up" },
+    ar: { demo_banner: "نسخة عرض ببيانات تجريبية. لا يُرسل أي شيء إلى سيرفر.", demo_open: "افتح العرض بدون تسجيل" },
+  };
+  for (const lang of Object.keys(TEXT)) Object.assign(I18N[lang], TEXT[lang]);
 
   const pad = (n) => String(n).padStart(2, "0");
   const fmt = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -31,19 +28,28 @@
     db.startDate = startDate;
     db.days = Array.from({ length: TOTAL_DAYS }, (_, i) => ({
       date: addDays(startDate, i),
-      tasks: titles.map(([title_ar, title_en]) => newTask(title_ar, title_en)),
+      tasks: titles.map(newTask),
     }));
   }
 
-  function newTask(title_ar, title_en) {
-    return { id: db.nextId++, title_ar, title_en, completed: 0, completed_at: null };
+  // one title is enough, missing translations fall back to it (like readTitles in db/init.js)
+  function newTask({ title, title_ar, title_en, title_de }) {
+    const any = title || title_en || title_de || title_ar;
+    return {
+      id: db.nextId++,
+      title_ar: title_ar || any,
+      title_en: title_en || any,
+      title_de: title_de || any,
+      completed: 0,
+      completed_at: null,
+    };
   }
 
   function seed() {
-    db = { nextId: 1, authenticated: true, username: "demo", createdAt: null, settings: {}, days: [], startDate: null };
+    db = { nextId: 1, authenticated: false, username: "demo", createdAt: null, settings: { goal: "Deutsch C1" }, days: [], startDate: null };
     const start = addDays(fmt(new Date()), -(DEMO_DAY - 1));
     db.createdAt = start;
-    buildDays(start, SAMPLE_TASKS);
+    buildDays(start, PLAN_TEMPLATES[0].tasks);
 
     // small deterministic generator, so the demo looks the same for everyone
     let s = 7;
@@ -52,7 +58,7 @@
       const chance = 0.55 + 0.35 * (day / DEMO_DAY);
       const perfect = (day >= 27 && day <= 38) || (day >= DEMO_DAY - 5 && day < DEMO_DAY);
       db.days[day - 1].tasks.forEach((task, i) => {
-        const done = day === DEMO_DAY ? i < 3 : perfect || rand() < chance;
+        const done = day === DEMO_DAY ? i < 2 : perfect || rand() < chance;
         if (done) task.completed = 1;
       });
     }
@@ -137,10 +143,9 @@
           displayName: db.settings.display_name || "",
           setupDone: !!db.startDate,
           startDate: db.startDate,
-          language: "en",
+          goal: db.settings.goal || "",
           reminderEnabled: db.settings.reminder_enabled === "1",
           reminderTime: db.settings.reminder_time || "20:00",
-          taskLang: db.settings.task_lang || "both",
           totalDays: TOTAL_DAYS,
         };
       case "GET /api/stats":
@@ -178,20 +183,21 @@
         db.settings[body.key] = body.value;
         return { ok: true };
       case "POST /api/setup":
-        buildDays(body.startDate, body.recurringTasks.map((x) => [x.title_ar, x.title_en]));
+        buildDays(body.startDate, body.recurringTasks);
         return { ok: true };
       case "POST /api/reset":
         db.startDate = null;
         db.days = [];
+        db.settings.goal = "";
         return { ok: true };
       case "POST /api/tasks": {
-        const task = newTask(body.title_ar, body.title_en);
+        const task = newTask(body);
         db.days[body.dayNumber - 1].tasks.push(task);
         return { id: task.id };
       }
       case "POST /api/recurring-tasks":
         for (let d = body.fromDay; d <= body.toDay; d++) {
-          db.days[d - 1].tasks.push(newTask(body.title_ar, body.title_en));
+          db.days[d - 1].tasks.push(newTask(body));
         }
         return { ok: true };
     }
@@ -221,6 +227,9 @@
   }
 
   load();
+  // links such as ?view=stats skip the landing page
+  if (new URLSearchParams(location.search).has("view")) db.authenticated = true;
+
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, opts = {}) => {
     if (typeof url !== "string" || !url.startsWith("/api/")) return realFetch(url, opts);
@@ -232,14 +241,14 @@
     });
   };
 
-  // deep links such as ?view=stats open a given screen directly
-  const view = new URLSearchParams(location.search).get("view");
-  if (view === "stats" || view === "calendar") {
-    const badge = document.getElementById("segmentBadge");
-    const observer = new MutationObserver(() => {
-      observer.disconnect();
-      showView(view);
-    });
-    observer.observe(badge, { childList: true });
-  }
+  // one-click entry on the landing page
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "primaryBtn";
+  open.dataset.i18n = "demo_open";
+  open.addEventListener("click", async () => {
+    await fetch("/api/auth/login", { method: "POST", body: "{}" });
+    bootstrap();
+  });
+  document.getElementById("loginTitle").before(open);
 })();

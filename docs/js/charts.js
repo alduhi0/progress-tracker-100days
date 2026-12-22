@@ -1,130 +1,92 @@
-let pieChartInstance = null;
-let lineChartInstance = null;
-let weeklyChartInstance = null;
-let monthlyChartInstance = null;
+const charts = {};
 
-const CHART_COLORS = {
-  done: "#35c48b",
-  remaining: "#2c313d",
-  line: "#4f8cff",
-  grid: "#2c313d",
-  text: "#9aa3b2",
-};
-
-function renderPieChart(stats) {
-  const ctx = document.getElementById("pieChart");
-  const remaining = Math.max(stats.totalTasks - stats.doneTasks, 0);
-
-  if (pieChartInstance) pieChartInstance.destroy();
-  pieChartInstance = new Chart(ctx, {
-    type: "pie",
-    data: {
-      labels: currentLang === "ar" ? ["مكتملة", "متبقية"] : ["Done", "Remaining"],
-      datasets: [
-        {
-          data: [stats.doneTasks, remaining],
-          backgroundColor: [CHART_COLORS.done, CHART_COLORS.remaining],
-          borderColor: "#181b22",
-          borderWidth: 2,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        title: { display: true, text: t("chart_pie_title"), color: CHART_COLORS.text },
-        legend: { labels: { color: CHART_COLORS.text } },
-      },
-    },
-  });
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-function barChartOptions(titleKey) {
-  return {
+// colour of a stage (1-10), shared with the 100-day map
+const stageColor = (stage) => cssVar(`--s${stage}`);
+
+function drawChart(id, config) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), config);
+}
+
+function renderCharts(stats) {
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.color = cssVar("--text-dim");
+  const rtl = document.documentElement.dir === "rtl";
+  const percentAxes = {
+    x: { reverse: rtl, grid: { display: false }, ticks: { maxRotation: 0, maxTicksLimit: 10 } },
+    y: { position: rtl ? "right" : "left", min: 0, max: 100, ticks: { stepSize: 25 }, grid: { color: cssVar("--border") } },
+  };
+  const options = (extra) => ({
     responsive: true,
     maintainAspectRatio: false,
-    scales: {
-      x: { ticks: { color: CHART_COLORS.text }, grid: { display: false } },
-      y: { min: 0, max: 100, ticks: { color: CHART_COLORS.text }, grid: { color: CHART_COLORS.grid } },
-    },
-    plugins: {
-      title: { display: true, text: t(titleKey), color: CHART_COLORS.text },
-      legend: { display: false },
-    },
-  };
-}
-
-function renderWeeklyChart(stats) {
-  const ctx = document.getElementById("weeklyChart");
-  if (weeklyChartInstance) weeklyChartInstance.destroy();
-  weeklyChartInstance = new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: stats.weeklyCompletion.map((w) => t("week_short") + w.week),
-      datasets: [
-        {
-          data: stats.weeklyCompletion.map((w) => w.rate),
-          backgroundColor: CHART_COLORS.line,
-          borderRadius: 4,
-        },
-      ],
-    },
-    options: barChartOptions("chart_weekly_title"),
+    plugins: { legend: { display: false } },
+    ...extra,
   });
-}
-
-function renderMonthlyChart(stats) {
-  const ctx = document.getElementById("monthlyChart");
-  if (monthlyChartInstance) monthlyChartInstance.destroy();
-  monthlyChartInstance = new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: stats.monthlyCompletion.map((m) => m.month),
-      datasets: [
-        {
-          data: stats.monthlyCompletion.map((m) => m.rate),
-          backgroundColor: CHART_COLORS.done,
-          borderRadius: 4,
-        },
-      ],
-    },
-    options: barChartOptions("chart_monthly_title"),
+  const barData = (rows, label, color) => ({
+    labels: rows.map(label),
+    datasets: [{ data: rows.map((r) => r.rate), backgroundColor: rows.map(color), borderRadius: 5, maxBarThickness: 44 }],
   });
-}
 
-function renderLineChart(stats) {
-  const ctx = document.getElementById("lineChart");
-
-  if (lineChartInstance) lineChartInstance.destroy();
-  lineChartInstance = new Chart(ctx, {
+  drawChart("lineChart", {
     type: "line",
     data: {
       labels: stats.dailyCompletion.map((d) => d.day),
       datasets: [
         {
-          label: t("chart_line_title"),
           // days that are still ahead stay empty instead of dropping to 0%
           data: stats.dailyCompletion.map((d) => (d.date <= localDateStr() ? d.rate : null)),
-          borderColor: CHART_COLORS.line,
-          backgroundColor: "rgba(79,140,255,0.15)",
-          fill: true,
+          borderWidth: 2.5,
+          // each stretch of the line takes the colour of its stage
+          borderColor: cssVar("--accent"),
+          segment: { borderColor: (ctx) => stageColor(Math.min(10, Math.floor(ctx.p1DataIndex / 10) + 1)) },
           tension: 0.25,
           pointRadius: 0,
+          pointHitRadius: 12,
         },
       ],
     },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { ticks: { color: CHART_COLORS.text, maxTicksLimit: 10 }, grid: { color: CHART_COLORS.grid } },
-        y: { min: 0, max: 100, ticks: { color: CHART_COLORS.text }, grid: { color: CHART_COLORS.grid } },
-      },
-      plugins: {
-        title: { display: true, text: t("chart_line_title"), color: CHART_COLORS.text },
-        legend: { display: false },
-      },
+    options: options({ scales: percentAxes }),
+  });
+
+  drawChart("pieChart", {
+    type: "doughnut",
+    data: {
+      labels: [t("chart_done"), t("chart_remaining")],
+      datasets: [
+        {
+          data: [stats.doneTasks, Math.max(stats.totalTasks - stats.doneTasks, 0)],
+          backgroundColor: [stageColor(4), cssVar("--sunken")],
+          borderWidth: 0,
+        },
+      ],
     },
+    options: options({
+      cutout: "68%",
+      plugins: { legend: { position: "bottom", rtl, labels: { boxWidth: 14, boxHeight: 14 } } },
+    }),
+  });
+
+  drawChart("weeklyChart", {
+    type: "bar",
+    data: barData(
+      stats.weeklyCompletion,
+      (w) => t("week_short") + w.week,
+      (w) => stageColor(Math.min(10, Math.ceil((w.week * 7 - 3) / 10)))
+    ),
+    options: options({ scales: { ...percentAxes, x: { ...percentAxes.x, ticks: { maxRotation: 0 } } } }),
+  });
+
+  drawChart("monthlyChart", {
+    type: "bar",
+    data: barData(
+      stats.monthlyCompletion,
+      (m) => formatDate(m.month + "-01", { month: "short" }),
+      () => cssVar("--accent")
+    ),
+    options: options({ scales: percentAxes }),
   });
 }

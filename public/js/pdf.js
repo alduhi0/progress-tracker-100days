@@ -7,13 +7,13 @@ async function exportStatsToPdf() {
   try {
     const target = document.getElementById("statsCapture");
     const canvas = await html2canvas(target, {
-      backgroundColor: "#0f1115",
+      backgroundColor: cssVar("--bg"),
       scale: 2,
     });
     const imgData = canvas.toDataURL("image/png");
 
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+    const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
@@ -21,8 +21,9 @@ async function exportStatsToPdf() {
     const usableWidth = pageWidth - margin * 2;
     const imgHeight = (canvas.height * usableWidth) / canvas.width;
 
+    // the built-in PDF fonts have no Arabic letters, so the heading stays Latin
     pdf.setFontSize(14);
-    pdf.text(t("stats_title"), margin, margin);
+    pdf.text(currentLang === "ar" ? "100 Days" : t("app_title"), margin, margin);
 
     let renderY = margin + 16;
     let remainingHeight = imgHeight;

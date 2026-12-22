@@ -108,6 +108,11 @@ function migrateToMultiUser() {
   if (!tableHasColumn('tasks', 'user_id')) {
     db.exec('ALTER TABLE tasks ADD COLUMN user_id INTEGER');
   }
+  for (const table of ['tasks', 'task_templates']) {
+    if (!tableHasColumn(table, 'title_de')) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN title_de TEXT`);
+    }
+  }
   if (!tableHasColumn('days', 'user_id')) {
     // node:sqlite enforces foreign keys by default; the table rebuild
     // (DROP old days while tasks still reference it) requires them off.
@@ -334,6 +339,17 @@ function deleteSession(token) {
 
 // ---------- challenge data ----------
 
+// A task needs one title; translations are optional and fall back to it.
+function readTitles(input) {
+  const clean = (v) => (typeof v === 'string' ? v.trim() : '');
+  const ar = clean(input.title_ar);
+  const en = clean(input.title_en);
+  const de = clean(input.title_de);
+  const any = clean(input.title) || en || de || ar;
+  if (!any) return null;
+  return { title_ar: ar || any, title_en: en || any, title_de: de || any };
+}
+
 function addDays(dateStr, n) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
@@ -349,7 +365,8 @@ function runSetup({ userId, startDate, recurringTasks }) {
   if (isSetupDone(userId)) {
     throw new Error('Setup already completed');
   }
-  if (!startDate || !Array.isArray(recurringTasks) || recurringTasks.length === 0) {
+  const titles = Array.isArray(recurringTasks) ? recurringTasks.map(readTitles).filter(Boolean) : [];
+  if (!startDate || titles.length === 0) {
     throw new Error('startDate and at least one recurring task are required');
   }
 
@@ -360,17 +377,17 @@ function runSetup({ userId, startDate, recurringTasks }) {
     'INSERT INTO days (day_number, segment_id, date, user_id) VALUES (?, ?, ?, ?)'
   );
   const insertTemplate = database.prepare(
-    'INSERT INTO task_templates (title_ar, title_en, is_recurring, user_id) VALUES (?, ?, 1, ?)'
+    'INSERT INTO task_templates (title_ar, title_en, title_de, is_recurring, user_id) VALUES (?, ?, ?, 1, ?)'
   );
   const insertTask = database.prepare(
-    'INSERT INTO tasks (day_id, template_id, title_ar, title_en, user_id) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO tasks (day_id, template_id, title_ar, title_en, title_de, user_id) VALUES (?, ?, ?, ?, ?, ?)'
   );
 
   database.exec('BEGIN');
   try {
-    const templateIds = recurringTasks.map((t) => {
-      const info = insertTemplate.run(t.title_ar, t.title_en, userId);
-      return { id: Number(info.lastInsertRowid), title_ar: t.title_ar, title_en: t.title_en };
+    const templateIds = titles.map((t) => {
+      const info = insertTemplate.run(t.title_ar, t.title_en, t.title_de, userId);
+      return { id: Number(info.lastInsertRowid), ...t };
     });
 
     for (let seg = 1; seg <= TOTAL_DAYS / SEGMENT_SIZE; seg++) {
@@ -384,7 +401,7 @@ function runSetup({ userId, startDate, recurringTasks }) {
         const dayInfo = insertDay.run(dayNum, segmentId, date, userId);
         const dayId = Number(dayInfo.lastInsertRowid);
         for (const tpl of templateIds) {
-          insertTask.run(dayId, tpl.id, tpl.title_ar, tpl.title_en, userId);
+          insertTask.run(dayId, tpl.id, tpl.title_ar, tpl.title_en, tpl.title_de, userId);
         }
       }
     }
@@ -407,7 +424,7 @@ function resetAll(userId) {
     database.prepare('DELETE FROM task_templates WHERE user_id = ?').run(userId);
     database.prepare('DELETE FROM days WHERE user_id = ?').run(userId);
     database.prepare('DELETE FROM segments WHERE user_id = ?').run(userId);
-    database.prepare("DELETE FROM user_settings WHERE user_id = ? AND key IN ('start_date','setup_done')").run(userId);
+    database.prepare("DELETE FROM user_settings WHERE user_id = ? AND key IN ('start_date','setup_done','goal')").run(userId);
     database.exec('COMMIT');
   } catch (err) {
     database.exec('ROLLBACK');
@@ -415,7 +432,7 @@ function resetAll(userId) {
   }
 }
 
-function addRecurringTask({ userId, title_ar, title_en, fromDay, toDay }) {
+function addRecurringTask({ userId, title_ar, title_en, title_de, fromDay, toDay }) {
   const database = getDb();
   const from = Math.max(1, Math.min(fromDay, TOTAL_DAYS));
   const to = Math.max(from, Math.min(toDay, TOTAL_DAYS));
@@ -423,20 +440,20 @@ function addRecurringTask({ userId, title_ar, title_en, fromDay, toDay }) {
   database.exec('BEGIN');
   try {
     const tplInfo = database
-      .prepare('INSERT INTO task_templates (title_ar, title_en, is_recurring, user_id) VALUES (?, ?, 1, ?)')
-      .run(title_ar, title_en, userId);
+      .prepare('INSERT INTO task_templates (title_ar, title_en, title_de, is_recurring, user_id) VALUES (?, ?, ?, 1, ?)')
+      .run(title_ar, title_en, title_de, userId);
     const templateId = Number(tplInfo.lastInsertRowid);
 
     const dayStmt = database.prepare('SELECT id FROM days WHERE user_id = ? AND day_number = ?');
     const insertTask = database.prepare(
-      'INSERT INTO tasks (day_id, template_id, title_ar, title_en, user_id) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO tasks (day_id, template_id, title_ar, title_en, title_de, user_id) VALUES (?, ?, ?, ?, ?, ?)'
     );
 
     let added = 0;
     for (let d = from; d <= to; d++) {
       const day = dayStmt.get(userId, d);
       if (day) {
-        insertTask.run(day.id, templateId, title_ar, title_en, userId);
+        insertTask.run(day.id, templateId, title_ar, title_en, title_de, userId);
         added++;
       }
     }
@@ -458,6 +475,7 @@ module.exports = {
   runSetup,
   resetAll,
   addRecurringTask,
+  readTitles,
   createUser,
   verifyUser,
   changePassword,
